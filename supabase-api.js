@@ -4,7 +4,7 @@
 (function () {
   var SB_URL = "https://spcwowkkmyqkwrhfykhl.supabase.co";
   var SB_KEY = "sb_publishable_NSJkM6romoXID9WKMoiZIA_tX1C02Gl";   // public key: safe in the browser
-  var BIZ = { name: "Kash Avenue", whatsapp: "+94 74 169 8089", instagram: "@kash.avenue", address: "", cur: "Rs" };  // shown on invoices
+  var BIZ = { name: "KASH Avenue", whatsapp: "+94 74 169 8089", instagram: "@kash.avenue", site: "www.kashavenue.lk", siteUrl: "https://www.kashavenue.lk/", address: "", cur: "Rs." };  // shown on invoices
   var BUCKET = "product-images";
   var sb = window.supabase.createClient(SB_URL, SB_KEY);
 
@@ -34,35 +34,55 @@
     return { lines: lines, sub: sub, orderDisc: od, ship: ship, total: sub - od + ship };
   }
   function invoiceHtml(o) {
-    var c = calcOrder(o), d = new Date(o.created), anyLine = c.lines.some(function (l) { return l.disc > 0; });
-    var cell = "padding:8px;border-bottom:1px solid #eadfc2";
+    var c = calcOrder(o), anyLine = c.lines.some(function (l) { return l.disc > 0; }), paid = o.paid === "yes";
+    var d = new Date(o.created), ds = isNaN(d) ? "" : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Colombo" });
+    var origin = (typeof location !== "undefined" && /^https?:/.test(location.origin)) ? location.origin : "https://kash-avenue.shankadewage10.workers.dev";
+    var logo = origin + "/images/invoice-logo.png", wmk = origin + "/images/invoice-watermark.png";
     var rows = o.items.map(function (i, n) {
       var l = c.lines[n];
-      return "<tr><td style='" + cell + "'>" + esc(i.name) + "<br><span style='color:#777;font-size:12px'>" + (i.code ? esc(i.code) + " · " : "") + "Size " + esc(i.size) + "</span></td>" +
-        "<td style='" + cell + ";text-align:center'>" + i.qty + "</td>" +
-        "<td style='" + cell + ";text-align:right'>" + money(i.price) + "</td>" +
-        (anyLine ? "<td style='" + cell + ";text-align:right;color:#a33'>" + (l.disc > 0 ? "&minus;" + money(l.disc) + (l.type === "pct" ? "<br><span style='font-size:12px'>(" + l.val + "%)</span>" : "") : "") + "</td>" : "") +
-        "<td style='" + cell + ";text-align:right'>" + money(l.net) + "</td></tr>";
+      return "<tr><td class='nmc'><div class='iname'>" + esc(i.name) + "</div><div class='isub'>" + (i.code ? esc(i.code) + " &nbsp;|&nbsp; " : "") + "Size " + esc(i.size) + "</div></td>" +
+        "<td class='c'>" + i.qty + "</td><td>" + money(i.price) + "</td>" +
+        (anyLine ? "<td class='dsc'>" + (l.disc > 0 ? "&minus;" + money(l.disc) + (l.type === "pct" ? "<br><span style='font-size:8pt'>(" + l.val + "%)</span>" : "") : "") + "</td>" : "") +
+        "<td class='amt'>" + money(l.net) + "</td></tr>";
     }).join("");
+    var bill = [o.phone, o.email, o.address].filter(Boolean).map(esc).join("<br>");
     var odLabel = "Order discount" + (o.discType === "pct" ? " (" + Math.min(o.discValue, 100) + "%)" : "");
-    return "<!DOCTYPE html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Invoice " + esc(o.invoiceNo) + "</title><style>" +
-      "@page{size:A4;margin:0}*{box-sizing:border-box}html,body{margin:0;background:#e9e4d8}" +
-      ".sheet{width:210mm;min-height:297mm;margin:0 auto;background:#fff;padding:16mm 15mm;font-family:Arial,Helvetica,sans-serif;color:#1a1405;border-top:2mm solid #c9a24d;box-shadow:0 0 8px rgba(0,0,0,.25)}" +
-      ".sheet table{width:100%}tr{page-break-inside:avoid}.noprint{text-align:center;padding:12px}.noprint button{padding:10px 22px;font-size:15px;cursor:pointer}" +
+    var css = "@page{size:A4;margin:0}*{box-sizing:border-box}html,body{margin:0;background:#e9e4d8;-webkit-print-color-adjust:exact;print-color-adjust:exact}" +
+      "body{font-family:Helvetica,Arial,sans-serif;color:#1a1a1a}a{color:inherit;text-decoration:none}" +
+      ".noprint{text-align:center;padding:12px}.noprint button{padding:10px 22px;font-size:15px;cursor:pointer}" +
+      ".sheet{position:relative;width:210mm;min-height:297mm;margin:0 auto;background:#fff;padding:17mm 17mm 22mm;display:flex;flex-direction:column;box-shadow:0 0 8px rgba(0,0,0,.25);overflow:hidden}" +
+      ".bar{position:absolute;left:0;top:0;right:0;height:2.8mm;background:#c9a24d}" +
+      ".hd{display:flex;justify-content:space-between;align-items:flex-start}.logo{width:37mm;height:auto;display:block}.rt{text-align:right}.hd .rt{margin-top:-3mm}" +
+      ".inv{color:#c9a24d;font-weight:700;font-size:12pt;letter-spacing:.02em}.no{font-weight:700;font-size:11pt;margin-top:1.5mm}.mt{color:#666;font-size:9pt;margin-top:1.4mm}" +
+      ".pill{display:inline-block;margin-top:4mm;background:#f7f3ea;color:#9a7420;font-weight:700;font-size:8pt;letter-spacing:.04em;padding:2.6mm 9mm;border-radius:999px}" +
+      ".parties{display:flex;justify-content:space-between;margin-top:11mm}.lab{color:#c9a24d;font-weight:700;font-size:7.5pt;letter-spacing:.05em}" +
+      ".nm{font-weight:700;font-size:11pt;margin:1.6mm 0 1.2mm}.ln{color:#555;font-size:9pt;line-height:1.6}.rule{height:.3mm;background:#c9a24d;margin:8mm 0 8mm}" +
+      "table.it{width:100%;border-collapse:collapse}.it th{background:#f7f3ea;font-size:8pt;font-weight:700;padding:3.4mm 3mm;text-align:right}" +
+      ".it th:first-child{text-align:left;border-radius:2mm 0 0 2mm}.it th:last-child{border-radius:0 2mm 2mm 0}.it th.c,.it td.c{text-align:center}" +
+      ".it td{padding:5mm 3mm;border-bottom:.2mm solid #eadfc2;font-size:9pt;text-align:right;vertical-align:top;white-space:nowrap}.it td.nmc{text-align:left;white-space:normal;width:44%}" +
+      ".iname{font-weight:700;font-size:9.5pt}.isub{color:#777;font-size:8.5pt;margin-top:1.2mm}.dsc{color:#9a7420}.amt{font-weight:700}" +
+      ".tot{margin:7mm 0 0 auto;width:52mm;font-size:9.5pt}.tot .r{display:flex;justify-content:space-between;padding:1.6mm 0;color:#555}.tot .r span:last-child{color:#1a1a1a}.tot .r.od span{color:#9a7420}" +
+      ".tot .g{border-top:.3mm solid #c9a24d;margin-top:2mm;padding-top:3mm;display:flex;justify-content:space-between;align-items:baseline}.tot .g b{font-size:11pt}.tot .g .v{font-size:13pt;color:#9a7420;font-weight:700}" +
+      ".wm{position:absolute;left:50%;top:187mm;width:40mm;margin-left:-20mm;pointer-events:none}.grow{flex:1}" +
+      ".close{text-align:right;margin-top:14mm}.close .a{color:#c9a24d;font-weight:700;font-size:7.5pt;letter-spacing:.05em}.close .b{font-weight:700;font-size:10pt;margin:2.4mm 0 1.6mm}.close .c{color:#666;font-size:8.5pt;line-height:1.6}" +
+      ".ft{border-top:.3mm solid #cdb87a;margin-top:8mm;padding-top:4mm;text-align:center;color:#777;font-size:8pt}" +
       "@media print{html,body{background:#fff}.sheet{margin:0;box-shadow:none}.noprint{display:none}}" +
-      "@media screen and (max-width:820px){.sheet{width:100%;min-height:0;padding:20px}}" +
-      "</style></head><body><div class='noprint'><button onclick='window.print()'>Print or save as PDF (A4)</button></div><div class='sheet'>" +
-      "<table width='100%'><tr><td><div style='font-size:28px;letter-spacing:4px'><b>" + esc(BIZ.name).toUpperCase() + "</b></div><div style='color:#9a7420;font-size:12px;letter-spacing:3px'>WEAR YOUR STORY</div></td>" +
-      "<td style='text-align:right'><div style='font-size:22px;color:#9a7420'><b>INVOICE</b></div><div style='font-size:13px'>No: " + esc(o.invoiceNo) + "<br>Order: " + esc(o.ref) + "<br>Date: " + esc(isNaN(d) ? "" : d.toDateString()) + "</div></td></tr></table>" +
-      "<table width='100%' style='margin:22px 0;font-size:14px'><tr><td valign='top'><b>Bill to</b><br>" + esc(o.name) + "<br>" + esc(o.phone) + "<br>" + esc(o.email) + "<br>" + esc(o.address) + "</td>" +
-      "<td valign='top' style='text-align:right'><b>From</b><br>" + esc(BIZ.name) + "<br>WhatsApp " + esc(BIZ.whatsapp) + "<br>Instagram " + esc(BIZ.instagram) + (BIZ.address ? "<br>" + esc(BIZ.address) : "") + "</td></tr></table>" +
-      "<table width='100%' style='border-collapse:collapse;font-size:14px'><tr style='background:#faf6ea'><th style='padding:8px;text-align:left'>Item</th><th style='padding:8px'>Qty</th><th style='padding:8px;text-align:right'>Price</th>" + (anyLine ? "<th style='padding:8px;text-align:right'>Discount</th>" : "") + "<th style='padding:8px;text-align:right'>Amount</th></tr>" + rows + "</table>" +
-      "<table width='100%' style='margin-top:14px;font-size:14px'><tr><td style='text-align:right'>Subtotal</td><td style='text-align:right;width:130px'>" + money(c.sub) + "</td></tr>" +
-      (c.orderDisc > 0 ? "<tr><td style='text-align:right;color:#a33'>" + esc(odLabel) + "</td><td style='text-align:right;color:#a33'>&minus;" + money(c.orderDisc) + "</td></tr>" : "") +
-      "<tr><td style='text-align:right'>Delivery</td><td style='text-align:right'>" + (c.ship ? money(c.ship) : "As confirmed") + "</td></tr>" +
-      "<tr><td style='text-align:right;font-size:17px'><b>Total</b></td><td style='text-align:right;font-size:17px'><b>" + money(c.total) + "</b></td></tr></table>" +
-      "<p style='margin-top:18px;font-size:14px'><b>Payment status:</b> " + (o.paid === "yes" ? "PAID" : "NOT YET PAID. We will send payment details on WhatsApp.") + "</p>" +
-      "<p style='margin-top:22px;font-size:12px;color:#777'>Thank you for shopping with " + esc(BIZ.name) + ". Questions? Message us on WhatsApp " + esc(BIZ.whatsapp) + ".</p></div></body></html>";
+      "@media screen and (max-width:820px){.sheet{width:100%;min-height:0;padding:16px 16px 20px}.logo{width:110px}.wm{display:none}.it td,.it th{padding-left:4px;padding-right:4px}.it td{white-space:normal;font-size:8.5pt}.it td.nmc{width:34%}.tot{width:100%}}";
+    return "<!DOCTYPE html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Invoice " + esc(o.invoiceNo) + "</title><style>" + css + "</style></head><body>" +
+      "<div class='noprint'><button onclick='window.print()'>Print or save as PDF (A4)</button></div>" +
+      "<div class='sheet'><div class='bar'></div>" +
+      "<div class='hd'><img class='logo' src='" + logo + "' alt='" + esc(BIZ.name) + "'><div class='rt'><div class='inv'>INVOICE</div><div class='no'>" + esc(o.invoiceNo) + "</div><div class='mt'>Order " + esc(o.ref) + "</div><div class='mt'>" + esc(ds) + "</div><div class='pill'>" + (paid ? "PAID" : "PAYMENT PENDING") + "</div></div></div>" +
+      "<div class='parties'><div><div class='lab'>BILL TO</div><div class='nm'>" + esc(o.name) + "</div><div class='ln'>" + bill + "</div></div>" +
+      "<div class='rt'><div class='lab'>FROM</div><div class='nm'>" + esc(BIZ.name) + "</div><div class='ln'>WhatsApp &nbsp;" + esc(BIZ.whatsapp) + "<br>Instagram &nbsp;" + esc(BIZ.instagram) + "<br>Website &nbsp;<a href='" + esc(BIZ.siteUrl) + "'>" + esc(BIZ.site) + "</a>" + (BIZ.address ? "<br>" + esc(BIZ.address) : "") + "</div></div></div>" +
+      "<div class='rule'></div>" +
+      "<table class='it'><thead><tr><th>ITEM</th><th class='c'>QTY</th><th>PRICE</th>" + (anyLine ? "<th>DISCOUNT</th>" : "") + "<th>AMOUNT</th></tr></thead><tbody>" + rows + "</tbody></table>" +
+      "<div class='tot'><div class='r'><span>Subtotal</span><span>" + money(c.sub) + "</span></div>" +
+      (c.orderDisc > 0 ? "<div class='r od'><span>" + esc(odLabel) + "</span><span>&minus;" + money(c.orderDisc) + "</span></div>" : "") +
+      "<div class='r'><span>Delivery</span><span>" + (c.ship ? money(c.ship) : "As confirmed") + "</span></div>" +
+      "<div class='g'><b>TOTAL</b><span class='v'>" + money(c.total) + "</span></div></div>" +
+      "<img class='wm' src='" + wmk + "' alt=''><div class='grow'></div>" +
+      "<div class='close'><div class='a'>WEAR YOUR STORY</div><div class='b'>Thank you for shopping with " + esc(BIZ.name) + "</div><div class='c'>Questions? Message us on WhatsApp<br>" + esc(BIZ.whatsapp) + " &nbsp;|&nbsp; " + esc(BIZ.instagram) + " &nbsp;|&nbsp; <a href='" + esc(BIZ.siteUrl) + "'>" + esc(BIZ.site) + "</a></div></div>" +
+      "<div class='ft'>" + esc(BIZ.name) + " &nbsp;&bull;&nbsp; Wear Your Story &nbsp;&bull;&nbsp; <a href='" + esc(BIZ.siteUrl) + "'>" + esc(BIZ.site) + "</a></div></div></body></html>";
   }
 
   var HOLDS = ["Confirmed", "Packed", "Shipped", "Delivered"];
